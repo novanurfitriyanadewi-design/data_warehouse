@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Feature Store &amp; AS-OF Join Explorer - Minggu 11</title>
+<style>
+:root{--bg:#eef3f6;--ink:#1c2b36;--mut:#5b6b78;--line:#d5dee5;--card:#fff;--teal:#0e7c86;--navy:#12344d;--vio:#6b4fbb;--blu:#2563a8;--grn:#2f855a;--org:#c05621;--red:#c53030}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.hero{background:linear-gradient(120deg,var(--navy),var(--teal));color:#fff;padding:28px 20px 70px}
+.wrap{max-width:1240px;margin:0 auto}
+.hero h1{margin:0 0 6px;font-size:26px;letter-spacing:-.3px}
+.hero p{margin:0;opacity:.9;max-width:820px}
+.main{max-width:1240px;margin:-48px auto 30px;padding:0 16px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(18,52,77,.06)}
+h2{margin:0 0 4px;font-size:18px;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2 .n{background:var(--teal);color:#fff;border-radius:50%;width:26px;height:26px;display:inline-grid;place-items:center;font-size:13px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:13px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.steps span{background:#e6f4f5;border:1px solid #b5dde0;color:var(--navy);border-radius:20px;padding:3px 11px;font-size:12px;font-weight:600}
+.story{background:#f1f8fb;border-left:4px solid var(--teal);border-radius:8px;padding:12px 14px;margin-top:10px}
+label{display:block;font-weight:600;font-size:12px;margin-bottom:4px;color:var(--navy)}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:13px Consolas,monospace;background:#fff;color:var(--ink)}
+textarea{height:220px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid #6cc3cb;outline-offset:1px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1;min-width:180px}.row>.fit{flex:0 0 auto;min-width:0}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px 15px;font-weight:600;font-size:13px;color:#fff;transition:filter .15s}
+button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:wait}
+.b1{background:var(--blu)}.b2{background:var(--grn)}.b3{background:var(--vio)}.b4{background:var(--org)}.b5{background:var(--red)}.b6{background:#64748b}.bs{padding:6px 11px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.stat{border-radius:10px;padding:13px 15px;background:#f8fafb;border:1px solid var(--line);border-top:4px solid}
+.stat b{font-size:12px}.stat .v{font-size:24px;font-weight:700;margin:2px 0}.stat small{color:var(--mut)}
+.s1{border-top-color:var(--vio)}.s2{border-top-color:var(--blu)}.s3{border-top-color:var(--grn)}
+.guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin:12px 0}
+.g{border-radius:8px;padding:10px 12px;font-size:12.5px;border:1px solid var(--line)}
+.g b{display:block;margin-bottom:2px}
+.ok{background:#f0fff4;color:#22543d}.leak{background:#fff5f5;color:#9b2c2c}.exp{background:#fffaf0;color:#9c4221}.info{background:#ebf8ff;color:#1a365d}
+td.ok,td.leak,td.exp{font-weight:600}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.pill{padding:5px 11px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line);background:#f8fafb}
+.tw{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:var(--navy);color:#fff;padding:8px;text-align:left;white-space:nowrap}
+td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even) td:not(.ok):not(.leak):not(.exp){background:#f8fafb}
+.note{display:block;font-weight:400;color:#2d3748;margin-top:4px;line-height:1.4;min-width:260px}
+.box{margin-top:12px;padding:12px 14px;border-radius:8px;background:#f8fafb;border:1px solid var(--line);border-left:4px solid var(--grn)}
+.box ul{margin:6px 0 0;padding-left:18px}
+details{margin-top:12px;background:#f8fafb;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer;font-weight:600;color:var(--blu)}
+#log{background:#14202b;color:#7ee2a8;padding:12px;border-radius:8px;font:12px Consolas,monospace;height:150px;overflow:auto;white-space:pre-wrap}
+.lat{padding:9px 14px;background:#14202b;color:#7ee2a8;border-radius:8px;font:12px Consolas,monospace}
+@media(max-width:860px){.stats{grid-template-columns:1fr}.hero h1{font-size:21px}.row>div{min-width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<header class="hero"><div class="wrap">
+  <h1>Feature Store &amp; AS-OF Join Explorer</h1>
+  <p>Minggu 11 &bull; Milestone 3 &bull; Firestore sebagai Feature Registry, Offline Store (sejarah), dan Online Store (baca 1 dokumen), dengan pembuktian bebas data leakage.</p>
+</div></header>
+
+<main class="main">
+<section class="c">
+  <h2>Pengaturan &amp; Status</h2>
+  <div class="story"><b>Inti praktikum:</b> Untuk memprediksi pelanggan yang berhenti belanja (<i>churn</i>) pada <b>5 September</b>, model tidak boleh melihat transaksi Oktober karena itu <i>data leakage</i>. Maka fitur disimpan di dua gudang: <b>Offline Store</b> (snapshot per tanggal untuk melatih model secara adil) dan <b>Online Store</b> (satu ringkasan terbaru untuk dibaca cepat oleh aplikasi).
+    <div class="steps"><span>1 Muat data DWH</span><span>2 Suntik sampel Agu–Okt</span><span>3 Materialisasi 3 snapshot</span><span>4 Bandingkan Naive vs AS-OF</span><span>5 Baca Online 1x</span></div>
+  </div>
+  <details><summary>Kamus istilah &amp; contoh hitung manual CUST-FS-01</summary>
+    <div style="margin-top:8px">
+      <ul style="padding-left:20px;margin:4px 0">
+        <li><b>Snapshot 2026-08-31:</b> belanja 30 hari = 4.500.000 + 2.850.000 = <b>Rp7.350.000</b>; frekuensi 90 hari = 2; diskon = 650.000 / 8.000.000 = 8,13%; recency = 9 hari.</li>
+        <li><b>Snapshot 2026-09-30:</b> belanja 30 hari = Rp960.000; frekuensi 90 hari = 3; recency = 18 hari.</li>
+        <li><b>Snapshot 2026-10-31:</b> belanja 30 hari = Rp0; recency = 49 hari sejak 12 September.</li>
+      </ul>
+      <b>is_churn:</b> 0 = masih aktif, 1 = berhenti belanja. <b>Data leakage:</b> model memakai data setelah tanggal kejadian. <b>Train-serve skew:</b> rumus saat latihan berbeda dengan saat aplikasi berjalan; dicegah dengan satu fungsi <code>computeCustomerFeaturesAsOf</code>. <b>TTL:</b> umur maksimal snapshot (default 90 hari). <b>Cold-start:</b> pelanggan baru tanpa snapshot.
+    </div>
+  </details>
+  <div class="row" style="margin-top:14px">
+    <div style="flex:2"><label for="pid">Firebase Project ID</label><input type="text" id="pid" value="dwh-unipdu-4124051" placeholder="mis. dwh-unipdu-4124051"></div>
+    <div class="fit"><button class="b1" onclick="loadSourceOrders()">1. Muat Transaksi Sumber</button></div>
+    <div class="fit"><button class="b4" onclick="seedMultiMonthOrders()">2. Suntik Sampel Agu–Okt</button></div>
+    <div class="fit"><button class="b6" onclick="refreshCounters()">Segarkan Status</button></div>
+    <div class="fit"><button class="b3" onclick="runAll()">Jalankan Langkah 1–3 Otomatis</button></div>
+  </div>
+  <div class="stats">
+    <div class="stat s1"><b>Feature Registry</b><div class="v" id="stReg">-</div><small><code>_feature_registry</code></small></div>
+    <div class="stat s2"><b>Offline Store (sejarah latihan)</b><div class="v" id="stOff">-</div><small><code>feature_offline_customer_stats</code></small></div>
+    <div class="stat s3"><b>Online Store (baca O(1))</b><div class="v" id="stOn">-</div><small><code>feature_online_customer_latest</code></small></div>
+  </div>
+</section>
+
+<section class="c">
+  <h2><span class="n">3</span>Hitung &amp; Simpan Fitur ke Dua Gudang</h2>
+  <p class="sub">Offline dan Online dihitung oleh satu fungsi yang sama, sehingga tidak ada train-serve skew.</p>
+  <div class="guides">
+    <div class="g info"><b>Dual-storage</b>Offline menyimpan banyak tanggal untuk melatih model; Online hanya menyimpan kondisi terbaru.</div>
+    <div class="g ok"><b>Rumus tunggal</b>Satu fungsi menghitung 4 fitur: belanja 30 hari, frekuensi 90 hari, rasio diskon 90 hari, dan recency.</div>
+    <div class="g exp"><b>TTL</b>Snapshot yang lebih tua dari TTL ditolak oleh AS-OF Join.</div>
+  </div>
+  <div class="row">
+    <div><label for="snapDate">Tanggal snapshot (uji 1 tanggal)</label><input type="date" id="snapDate" value="2026-08-31"></div>
+    <div><label for="ttlDays">TTL fitur (hari)</label><input type="number" id="ttlDays" value="90" min="1"></div>
+    <div class="fit"><button class="b3" onclick="materializeThreeSnapshots()">3. Materialisasi 3 Snapshot (Agu, Sep, Okt)</button></div>
+    <div class="fit"><button class="b2" onclick="materializeSingleDate()">Materialisasi 1 Tanggal</button></div>
+  </div>
+  <div id="matOut"></div>
+</section>
+
+<section class="c">
+  <h2><span class="n">4</span>Uji Kejujuran Data Latih: Naive Join vs AS-OF Join</h2>
+  <p class="sub">Pilih preset atau ubah JSON observasi secara manual. <code>is_churn</code>: 0 = aktif, 1 = churn.</p>
+  <div class="row" style="gap:8px;margin-bottom:8px">
+    <div class="fit"><button class="b3 bs" onclick="loadObsPreset('all')">Semua variasi (14)</button></div>
+    <div class="fit"><button class="b2 bs" onclick="loadObsPreset('easy')">Mulai mudah (4)</button></div>
+    <div class="fit"><button class="b5 bs" onclick="loadObsPreset('leak')">Fokus kebocoran</button></div>
+    <div class="fit"><button class="b4 bs" onclick="loadObsPreset('ttl')">Fokus TTL &amp; cold-start</button></div>
+    <div class="fit"><button class="b6 bs" onclick="loadObsPreset('basic')">Dasar (6)</button></div>
+  </div>
+  <label for="obsIn">Daftar observasi (JSON)</label>
+  <textarea id="obsIn" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px">
+    <div class="fit"><button class="b1" onclick="runComparisonJoin()">4. Jalankan Perbandingan</button></div>
+    <div class="fit"><button class="b2" onclick="downloadTrainingCsv()">Unduh Dataset Latih (.csv)</button></div>
+  </div>
+  <div class="guides">
+    <div class="g ok"><b>Konsisten &amp; valid</b>Snapshot terpilih berada pada atau sebelum tanggal kejadian dan masih dalam TTL.</div>
+    <div class="g leak"><b>Naive bocor</b>Online Store terbaru bertanggal setelah kejadian, jadi model "mengintip" masa depan. AS-OF mundur ke snapshot sebelum kejadian.</div>
+    <div class="g exp"><b>Ditolak AS-OF (NULL)</b>Kejadian sebelum snapshot pertama, snapshot melewati TTL, atau pelanggan belum punya data.</div>
+  </div>
+  <div id="joinOut"><i style="color:var(--mut)">Jalankan langkah 1–3, lalu klik tombol perbandingan.</i></div>
+</section>
+
+<section class="c">
+  <h2><span class="n">5</span>Baca Cepat Fitur Online (O(1))</h2>
+  <p class="sub">Aplikasi membaca satu dokumen <code>feature_online_customer_latest/{id_pelanggan}</code> tanpa menghitung ulang transaksi.</p>
+  <div class="row">
+    <div style="flex:2"><label for="onlineCid">ID pelanggan</label><input type="text" id="onlineCid" list="cidList" value="CUST-FS-01" autocomplete="off" onkeydown="if(event.key==='Enter')lookupOnlineFeature()"><datalist id="cidList"></datalist></div>
+    <div class="fit"><button class="b2" onclick="lookupOnlineFeature()">5. Ambil Fitur Online</button></div>
+    <div class="fit"><div class="lat" id="latBox">Latency: - ms | Reads: 0</div></div>
+  </div>
+  <div id="onlineOut" style="margin-top:10px"><i style="color:var(--mut)">Pilih ID pelanggan lalu klik tombol hijau.</i></div>
+</section>
+
+<section class="c">
+  <h2>Console Log &amp; Inspektor Firestore</h2>
+  <p class="sub">Bandingkan <code>feature_offline_customer_stats</code> (banyak snapshot per pelanggan) dengan <code>feature_online_customer_latest</code> (satu baris terbaru).</p>
+  <div id="log">[READY] Project ID sudah terisi. Ikuti langkah 1 sampai 5, atau klik "Jalankan Langkah 1–3 Otomatis".</div>
+  <div class="row" style="margin-top:10px">
+    <div style="flex:1;max-width:380px"><select id="colSel" aria-label="Koleksi">
+      <option value="_feature_registry">_feature_registry</option>
+      <option value="feature_offline_customer_stats">feature_offline_customer_stats</option>
+      <option value="feature_online_customer_latest">feature_online_customer_latest</option>
+      <option value="feature_source_orders">feature_source_orders</option>
+    </select></div>
+    <div class="fit"><button class="b1" onclick="inspectCol()">Inspeksi Koleksi</button></div>
+  </div>
+  <div id="inspOut"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), pid = () => $("pid").value.trim();
+const BASE = p => `https://firestore.googleapis.com/v1/projects/${p}/databases/(default)/documents`;
+const docId = v => String(v).replace(/[\/\s]+/g, "_");
+const rn = (p, c, id) => `projects/${p}/databases/(default)/documents/${c}/${id}`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rp = n => "Rp" + (Number(n) || 0).toLocaleString("id-ID");
+const log = m => { const b = $("log"); b.textContent += `\n[${new Date().toLocaleTimeString()}] ${m}`; b.scrollTop = b.scrollHeight; };
+const toF = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v == null || Number.isNaN(v) ? {nullValue:null} : typeof v === "boolean" ? {booleanValue:v} : Number.isInteger(v) ? {integerValue:String(v)} : typeof v === "number" ? {doubleValue:v} : {stringValue:String(v)}]));
+const fromF = d => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, "integerValue" in v ? parseInt(v.integerValue, 10) : "doubleValue" in v ? v.doubleValue : "booleanValue" in v ? v.booleanValue : "nullValue" in v ? null : v.stringValue]));
+const upd = (p, c, id, o) => ({ update: { name: rn(p, c, docId(id)), fields: toF(o) } });
+
+// Fungsi yang sebelumnya belum didefinisikan (penyebab error "requireProjectId is not defined")
+function requireProjectId() {
+  const p = pid();
+  if (!p) throw new Error("Isi Firebase Project ID terlebih dahulu.");
+  return p;
+}
+async function responseMessage(res, prefix) {
+  let detail = "";
+  try { detail = (await res.json()).error?.message || ""; } catch (_) {}
+  const hint = res.status === 403 ? " Periksa Firestore Rules (izinkan read/write untuk praktikum)." : res.status === 404 ? " Pastikan Project ID benar dan Firestore (default) sudah dibuat." : "";
+  return `${prefix}: HTTP ${res.status} ${detail}${hint}`;
+}
+
+let ORDERS = [], LAST_ASOF_ROWS = [], DWH_NAMES = {};
+let CUSTOMER_CHOICES = ["CUST-FS-01","CUST-FS-02","CUST-FS-03","CUST-001","CUST-002","CUST-003","CUST-004","CUST-005","CUST-006","CUST-007","CUST-008","CUST-009","CUST-010"].map(id => ({ id, name: "" }));
+
+function fillCidList() {
+  $("cidList").innerHTML = CUSTOMER_CHOICES.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+}
+function updateCustomerChoices(onlineRows = [], dwhCust = [], orderRows = []) {
+  dwhCust.forEach(c => { if (c.id_pelanggan_nk && c.nama_pelanggan) DWH_NAMES[c.id_pelanggan_nk] = c.nama_pelanggan; });
+  const ids = new Set([...orderRows.map(o => o.id_pelanggan_nk), ...onlineRows.map(r => r.id_pelanggan_nk)].filter(Boolean));
+  if (ids.size) CUSTOMER_CHOICES = [...ids].sort().map(id => ({ id, name: DWH_NAMES[id] || "" }));
+  fillCidList();
+}
+fillCidList();
+
+const OBS_PRESETS = {
+  all: [
+    { obs_id:"OBS-01", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-09-05", is_churn:0 },
+    { obs_id:"OBS-02", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-10-05", is_churn:0 },
+    { obs_id:"OBS-03", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-11-05", is_churn:1 },
+    { obs_id:"OBS-04", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-08-20", is_churn:0 },
+    { obs_id:"OBS-05", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-09-10", is_churn:0 },
+    { obs_id:"OBS-06", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-11-05", is_churn:0 },
+    { obs_id:"OBS-07", id_pelanggan_nk:"CUST-FS-03", event_timestamp:"2026-11-25", is_churn:1 },
+    { obs_id:"OBS-08", id_pelanggan_nk:"CUST-001", event_timestamp:"2026-09-15", is_churn:1 },
+    { obs_id:"OBS-09", id_pelanggan_nk:"CUST-008", event_timestamp:"2026-10-10", is_churn:0 },
+    { obs_id:"OBS-10", id_pelanggan_nk:"CUST-009", event_timestamp:"2026-09-02", is_churn:0 },
+    { obs_id:"OBS-11", id_pelanggan_nk:"CUST-010", event_timestamp:"2026-09-30", is_churn:0 },
+    { obs_id:"OBS-12", id_pelanggan_nk:"CUST-009", event_timestamp:"2027-01-29", is_churn:1 },
+    { obs_id:"OBS-13", id_pelanggan_nk:"CUST-003", event_timestamp:"2027-02-15", is_churn:1 },
+    { obs_id:"OBS-14", id_pelanggan_nk:"CUST-NEW-99", event_timestamp:"2026-11-10", is_churn:0 }
+  ],
+  easy: [
+    { obs_id:"MUDAH-01", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-09-05", is_churn:0 },
+    { obs_id:"MUDAH-02", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-11-05", is_churn:1 },
+    { obs_id:"MUDAH-03", id_pelanggan_nk:"CUST-003", event_timestamp:"2027-02-15", is_churn:1 },
+    { obs_id:"MUDAH-04", id_pelanggan_nk:"CUST-NEW-99", event_timestamp:"2026-11-10", is_churn:0 }
+  ],
+  leak: [
+    { obs_id:"LEAK-01", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-09-05", is_churn:0 },
+    { obs_id:"LEAK-02", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-10-05", is_churn:0 },
+    { obs_id:"LEAK-03", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-09-10", is_churn:0 },
+    { obs_id:"LEAK-04", id_pelanggan_nk:"CUST-001", event_timestamp:"2026-09-15", is_churn:1 },
+    { obs_id:"LEAK-05", id_pelanggan_nk:"CUST-008", event_timestamp:"2026-10-10", is_churn:0 },
+    { obs_id:"LEAK-06", id_pelanggan_nk:"CUST-009", event_timestamp:"2026-09-02", is_churn:0 },
+    { obs_id:"LEAK-07", id_pelanggan_nk:"CUST-010", event_timestamp:"2026-09-30", is_churn:0 }
+  ],
+  ttl: [
+    { obs_id:"EDGE-01", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-08-20", is_churn:0 },
+    { obs_id:"EDGE-02", id_pelanggan_nk:"CUST-010", event_timestamp:"2026-09-30", is_churn:0 },
+    { obs_id:"EDGE-03", id_pelanggan_nk:"CUST-009", event_timestamp:"2027-01-29", is_churn:1 },
+    { obs_id:"EDGE-04", id_pelanggan_nk:"CUST-009", event_timestamp:"2027-01-30", is_churn:1 },
+    { obs_id:"EDGE-05", id_pelanggan_nk:"CUST-003", event_timestamp:"2027-02-15", is_churn:1 },
+    { obs_id:"EDGE-06", id_pelanggan_nk:"CUST-NEW-99", event_timestamp:"2026-11-10", is_churn:0 }
+  ],
+  basic: [
+    { obs_id:"OBS-01", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-09-05", is_churn:0 },
+    { obs_id:"OBS-02", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-10-05", is_churn:0 },
+    { obs_id:"OBS-03", id_pelanggan_nk:"CUST-FS-01", event_timestamp:"2026-11-05", is_churn:1 },
+    { obs_id:"OBS-04", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-09-10", is_churn:0 },
+    { obs_id:"OBS-05", id_pelanggan_nk:"CUST-FS-02", event_timestamp:"2026-11-05", is_churn:0 },
+    { obs_id:"OBS-06", id_pelanggan_nk:"CUST-FS-03", event_timestamp:"2026-11-25", is_churn:1 }
+  ]
+};
+function loadObsPreset(key) {
+  const list = OBS_PRESETS[key] || OBS_PRESETS.all;
+  $("obsIn").value = JSON.stringify(list, null, 2);
+  log(`Preset '${key}' dimuat (${list.length} baris).`);
+}
+$("obsIn").value = JSON.stringify(OBS_PRESETS.all, null, 2);
+
+async function listAll(coll) {
+  const project = requireProjectId(), rows = []; let tok = "";
+  do {
+    const url = `${BASE(project)}/${encodeURIComponent(coll)}?pageSize=300${tok ? "&pageToken=" + encodeURIComponent(tok) : ""}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(await responseMessage(res, `Gagal membaca ${coll}`));
+    const j = await res.json();
+    (j.documents || []).forEach(d => rows.push(fromF(d)));
+    tok = j.nextPageToken || "";
+  } while (tok);
+  return rows;
+}
+async function commit(writes) {
+  const project = requireProjectId();
+  for (let i = 0; i < writes.length; i += 400) {
+    const res = await fetch(`${BASE(project)}:commit`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ writes: writes.slice(i, i + 400) }) });
+    if (!res.ok) throw new Error(await responseMessage(res, "Gagal menyimpan ke Firestore"));
+  }
+}
+
+async function refreshCounters() {
+  try {
+    const [r, o, on] = await Promise.all([listAll("_feature_registry"), listAll("feature_offline_customer_stats"), listAll("feature_online_customer_latest")]);
+    $("stReg").textContent = `${r.length} view`;
+    $("stOff").textContent = `${o.length} snapshot`;
+    $("stOn").textContent = `${on.length} entitas`;
+    updateCustomerChoices(on, [], ORDERS);
+    log(`Status: Registry=${r.length}, Offline=${o.length}, Online=${on.length}.`);
+  } catch (e) { log("ERROR: " + e.message); }
+}
+
+async function seedMultiMonthOrders() {
+  try {
+    const P = requireProjectId();
+    const s = [
+      ["ORD-FS-01","CUST-FS-01","2026-08-08",5000000,500000,4500000],
+      ["ORD-FS-02","CUST-FS-01","2026-08-22",3000000,150000,2850000],
+      ["ORD-FS-03","CUST-FS-01","2026-09-12",1200000,240000,960000],
+      ["ORD-FS-04","CUST-FS-02","2026-08-15",2000000,100000,1900000],
+      ["ORD-FS-05","CUST-FS-02","2026-09-20",4200000,210000,3990000],
+      ["ORD-FS-06","CUST-FS-02","2026-10-18",6000000,300000,5700000],
+      ["ORD-FS-07","CUST-FS-03","2026-08-10",800000,160000,640000]
+    ].map(([id_pesanan_nk,id_pelanggan_nk,tanggal_penjualan,total_harga_bruto,diskon,total_penjualan_neto]) => ({ id_pesanan_nk,id_pelanggan_nk,tanggal_penjualan,total_harga_bruto,diskon,total_penjualan_neto }));
+    await commit(s.map(x => upd(P, "feature_source_orders", x.id_pesanan_nk, x)));
+    log(`SEED OK: ${s.length} transaksi Agustus–Oktober disimpan ke feature_source_orders.`);
+    await loadSourceOrders();
+  } catch (e) { log("ERROR Seed: " + e.message); }
+}
+
+async function loadSourceOrders() {
+  try {
+    const soft = name => listAll(name).catch(e => { log(`INFO: ${name} tidak tersedia (${e.message})`); return []; });
+    const [fct, dw, dpl, ext] = await Promise.all([soft("dbt_fct_penjualan"), soft("dbt_dim_waktu"), soft("dbt_dim_pelanggan"), soft("feature_source_orders")]);
+    const W = Object.fromEntries(dw.map(x => [String(x.sk_waktu), x]));
+    const PL = Object.fromEntries(dpl.map(x => [String(x.sk_pelanggan), x]));
+    const fromDwh = fct.map(f => ({
+      id_pesanan_nk: f.id_pesanan_nk,
+      id_pelanggan_nk: (PL[String(f.sk_pelanggan)] || {}).id_pelanggan_nk || "CUST-UNK",
+      tanggal_penjualan: String((W[String(f.sk_waktu)] || {}).tanggal_penjualan || "").slice(0, 10),
+      total_harga_bruto: Number(f.total_harga_bruto) || 0,
+      diskon: Number(f.diskon) || 0,
+      total_penjualan_neto: Number(f.total_penjualan_neto) || 0
+    })).filter(x => x.tanggal_penjualan);
+    const merged = new Map();
+    [...fromDwh, ...ext].forEach(o => merged.set(o.id_pesanan_nk, o));
+    ORDERS = [...merged.values()];
+    updateCustomerChoices([], dpl, ORDERS);
+    log(`SUMBER SIAP: ${ORDERS.length} transaksi (${fromDwh.length} DWH + ${ext.length} multi-bulan), ${new Set(ORDERS.map(o => o.id_pelanggan_nk)).size} pelanggan.`);
+    await refreshCounters();
+  } catch (e) { log("ERROR Muat Sumber: " + e.message); }
+}
+
+// Satu fungsi hitung tunggal untuk Offline & Online (mencegah train-serve skew)
+function computeCustomerFeaturesAsOf(allOrders, cid, asOfDateStr) {
+  const asOfMs = Date.parse(asOfDateStr), DAY = 86400000;
+  const past = allOrders.filter(o => o.id_pelanggan_nk === cid && Date.parse(o.tanggal_penjualan) <= asOfMs);
+  const d30 = past.filter(o => asOfMs - Date.parse(o.tanggal_penjualan) <= 30 * DAY);
+  const d90 = past.filter(o => asOfMs - Date.parse(o.tanggal_penjualan) <= 90 * DAY);
+  const lastTx = past.reduce((mx, o) => Math.max(mx, Date.parse(o.tanggal_penjualan)), 0);
+  const bruto90 = d90.reduce((a, o) => a + (Number(o.total_harga_bruto) || 0), 0);
+  const disc90 = d90.reduce((a, o) => a + (Number(o.diskon) || 0), 0);
+  return {
+    id_pelanggan_nk: cid, feature_timestamp: asOfDateStr,
+    total_belanja_30d: d30.reduce((a, o) => a + (Number(o.total_penjualan_neto) || 0), 0),
+    frekuensi_transaksi_90d: d90.length,
+    rasio_diskon_90d: bruto90 ? Number(((disc90 / bruto90) * 100).toFixed(2)) : 0,
+    hari_sejak_transaksi_terakhir: lastTx ? Math.floor((asOfMs - lastTx) / DAY) : 999
+  };
+}
+
+async function materializeDates(dateList) {
+  try {
+    if (!ORDERS.length) await loadSourceOrders();
+    if (!ORDERS.length) throw new Error("Data transaksi kosong. Klik 'Suntik Sampel' terlebih dahulu.");
+    const P = requireProjectId(), ttl = Math.max(1, parseInt($("ttlDays").value, 10) || 90);
+    const cids = [...new Set(ORDERS.map(o => o.id_pelanggan_nk))].sort();
+    const dates = [...dateList].sort(), latest = dates[dates.length - 1];
+    const writes = [], now = new Date().toISOString();
+    for (const d of dates) for (const cid of cids) {
+      const vec = computeCustomerFeaturesAsOf(ORDERS, cid, d);
+      writes.push(upd(P, "feature_offline_customer_stats", `${cid}_${d}`, vec));
+      if (d === latest) writes.push(upd(P, "feature_online_customer_latest", cid, { ...vec, materialized_at: now }));
+    }
+    writes.push(upd(P, "_feature_registry", "customer_rfm_features", {
+      feature_view: "customer_rfm_features", entity_key: "id_pelanggan_nk", ttl_days: ttl,
+      source_collections: "dbt_fct_penjualan + feature_source_orders",
+      features_list: "total_belanja_30d, frekuensi_transaksi_90d, rasio_diskon_90d, hari_sejak_transaksi_terakhir",
+      last_materialized_date: latest, updated_at: now
+    }));
+    await commit(writes);
+    const warn = dates.length === 1 && dates[0] < "2026-10-31"
+      ? `<li><b>Catatan:</b> Online Store kini menunjuk <code>${esc(latest)}</code>. Untuk skenario Naive Bocor penuh, jalankan lagi <b>Materialisasi 3 Snapshot</b>.</li>` : "";
+    $("matOut").innerHTML = `<div class="box"><b>Materialisasi berhasil (${esc(dates.join(", "))})</b><ul>
+      <li><b>Offline Store:</b> ${cids.length * dates.length} snapshot (${cids.length} pelanggan &times; ${dates.length} tanggal).</li>
+      <li><b>Online Store:</b> ${cids.length} dokumen terbaru bertanggal <code>${esc(latest)}</code>.</li>
+      <li><b>Registry:</b> dokumen <code>customer_rfm_features</code> dengan <code>ttl_days = ${ttl}</code>.</li>${warn}
+      <li>Lanjut ke langkah 4 (perbandingan) dan 5 (baca online).</li></ul></div>`;
+    log(`MATERIALISASI OK (${dates.join(", ")}): ${cids.length * dates.length} snapshot offline, ${cids.length} entitas online.`);
+    await refreshCounters();
+  } catch (e) { log("ERROR Materialisasi: " + e.message); }
+}
+function materializeSingleDate() {
+  const d = $("snapDate").value;
+  if (!d || Number.isNaN(Date.parse(d))) { log("ERROR: Pilih tanggal snapshot yang valid."); return; }
+  materializeDates([d]);
+}
+const materializeThreeSnapshots = () => materializeDates(["2026-08-31", "2026-09-30", "2026-10-31"]);
+async function runAll() { await seedMultiMonthOrders(); await materializeThreeSnapshots(); }
+
+function describeDiff(a, n) {
+  const d = [];
+  if ((a.total_belanja_30d || 0) !== (n.total_belanja_30d || 0)) d.push(`Belanja30d ${rp(a.total_belanja_30d)} → ${rp(n.total_belanja_30d)}`);
+  if ((a.frekuensi_transaksi_90d || 0) !== (n.frekuensi_transaksi_90d || 0)) d.push(`Freq90d ${a.frekuensi_transaksi_90d ?? 0} → ${n.frekuensi_transaksi_90d ?? 0}`);
+  if ((a.rasio_diskon_90d || 0) !== (n.rasio_diskon_90d || 0)) d.push(`Diskon ${a.rasio_diskon_90d ?? 0}% → ${n.rasio_diskon_90d ?? 0}%`);
+  return d.length ? `sehingga data terdistorsi (${d.join("; ")})` : "meski angkanya kebetulan sama, sumber waktunya tetap dari masa depan";
+}
+
+async function runComparisonJoin() {
+  try {
+    let obsList;
+    try { obsList = JSON.parse($("obsIn").value); } catch (_) { throw new Error("JSON observasi tidak valid. Periksa tanda kurung, koma, dan tanda kutip."); }
+    const ttl = Math.max(1, parseInt($("ttlDays").value, 10) || 90);
+    if (!Array.isArray(obsList) || !obsList.length) throw new Error("JSON observasi harus berupa array dan minimal berisi satu kejadian.");
+    obsList.forEach((o, i) => {
+      if (!o || !o.id_pelanggan_nk || !o.event_timestamp || Number.isNaN(Date.parse(o.event_timestamp))) throw new Error(`Baris ${i + 1}: id_pelanggan_nk atau event_timestamp belum valid.`);
+      if (![0, 1].includes(Number(o.is_churn))) throw new Error(`Baris ${i + 1}: is_churn harus 0 atau 1.`);
+    });
+    const [offRows, onRows] = await Promise.all([listAll("feature_offline_customer_stats"), listAll("feature_online_customer_latest")]);
+    if (!offRows.length) throw new Error("Offline Store masih kosong. Jalankan Materialisasi 3 Snapshot terlebih dahulu.");
+    const onMap = Object.fromEntries(onRows.map(r => [r.id_pelanggan_nk, r]));
+    const DAY = 86400000, TTL_MS = ttl * DAY;
+    LAST_ASOF_ROWS = [];
+    let cLeak = 0, cOk = 0, cExp = 0, cPre = 0, cCold = 0, html = "";
+
+    obsList.forEach(obs => {
+      const evMs = Date.parse(obs.event_timestamp), naive = onMap[obs.id_pelanggan_nk] || {};
+      const snaps = offRows.filter(f => f.id_pelanggan_nk === obs.id_pelanggan_nk).sort((a, b) => Date.parse(b.feature_timestamp) - Date.parse(a.feature_timestamp));
+      const past = snaps.filter(f => Date.parse(f.feature_timestamp) <= evMs);
+      const asof = past.find(f => evMs - Date.parse(f.feature_timestamp) <= TTL_MS) || null;
+      const isLeak = Boolean(naive.feature_timestamp && Date.parse(naive.feature_timestamp) > evMs);
+      const isCold = !snaps.length, isPre = !isCold && !past.length, isExp = !isCold && !isPre && !asof;
+      let cls = "ok", st = "✅ Konsisten &amp; valid", note = "";
+
+      if (isCold) {
+        cCold++; cls = "exp"; st = "❓ Cold-start (belum ada snapshot)";
+        note = `Pelanggan ${obs.id_pelanggan_nk} belum punya transaksi atau snapshot, sehingga hasil AS-OF NULL.`;
+      } else if (isPre) {
+        cPre++; if (isLeak) cLeak++;
+        cls = isLeak ? "leak" : "exp";
+        const first = snaps[snaps.length - 1].feature_timestamp;
+        if (isLeak) {
+          const ld = Math.floor((Date.parse(naive.feature_timestamp) - evMs) / DAY);
+          st = `🚫 Belum ada snapshot + ⚠️ Naive bocor (${esc(naive.feature_timestamp)} &gt; ${esc(obs.event_timestamp)})`;
+          note = `Kejadian terjadi sebelum snapshot pertama (${first}). Naive membocorkan data ${naive.feature_timestamp} (+${ld} hari setelah kejadian); AS-OF menolak (NULL).`;
+        } else {
+          st = `🚫 Belum ada snapshot (sebelum ${esc(first)})`;
+          note = `Kejadian berlangsung sebelum snapshot pertama (${first}), jadi belum ada data historis yang valid.`;
+        }
+      } else if (isExp) {
+        cExp++; cls = "exp";
+        const age = Math.floor((evMs - Date.parse(past[0].feature_timestamp)) / DAY);
+        st = `⏳ Expired (umur ${age} hari &gt; TTL ${ttl})`;
+        note = `Snapshot terakhir (${past[0].feature_timestamp}) berumur ${age} hari saat kejadian, melewati TTL ${ttl} hari sehingga dianggap basi.`;
+      } else if (isLeak) {
+        cLeak++; cls = "leak";
+        const age = Math.floor((evMs - Date.parse(asof.feature_timestamp)) / DAY);
+        const ld = Math.floor((Date.parse(naive.feature_timestamp) - evMs) / DAY);
+        st = `⚠️ Naive bocor (${esc(naive.feature_timestamp)} &gt; ${esc(obs.event_timestamp)}) | AS-OF valid`;
+        note = `Naive memakai snapshot ${naive.feature_timestamp} (+${ld} hari di masa depan), ${describeDiff(asof, naive)}. AS-OF mundur ke ${asof.feature_timestamp} (${age} hari sebelum kejadian).`;
+      } else if (naive.feature_timestamp && Date.parse(naive.feature_timestamp) < Date.parse(asof.feature_timestamp)) {
+        cls = "exp";
+        st = `⚠️ Online tertinggal (${esc(naive.feature_timestamp)} &lt; ${esc(asof.feature_timestamp)}) | AS-OF terbaru`;
+        note = `Online Store masih di ${naive.feature_timestamp}, sedangkan Offline sudah punya snapshot ${asof.feature_timestamp}. Jalankan ulang Materialisasi 3 Snapshot.`;
+      } else {
+        cOk++;
+        const age = Math.floor((evMs - Date.parse(asof.feature_timestamp)) / DAY);
+        note = `Snapshot ${asof.feature_timestamp} berumur ${age} hari pada kejadian ${obs.event_timestamp} ${age === ttl ? `(tepat di batas TTL ${ttl} hari)` : `(dalam TTL ${ttl} hari)`}. Naive dan AS-OF memakai snapshot yang sama, jadi aman.`;
+      }
+
+      const nTxt = naive.feature_timestamp ? `[${naive.feature_timestamp}] Belanja30d: ${rp(naive.total_belanja_30d)} | Freq90d: ${naive.frekuensi_transaksi_90d} | Diskon: ${naive.rasio_diskon_90d}%` : "- (tidak ada di Online Store)";
+      const aTxt = asof ? `[${asof.feature_timestamp}] Belanja30d: ${rp(asof.total_belanja_30d)} | Freq90d: ${asof.frekuensi_transaksi_90d} | Diskon: ${asof.rasio_diskon_90d}% | Recency: ${asof.hari_sejak_transaksi_terakhir} hari` : isCold ? "NULL (pelanggan baru)" : isPre ? "NULL (belum ada snapshot)" : `NULL (ditolak TTL ${ttl} hari)`;
+      html += `<tr><td>${esc(obs.obs_id)}</td><td><b>${esc(obs.id_pelanggan_nk)}</b></td><td>${esc(obs.event_timestamp)}</td><td>${Number(obs.is_churn) === 1 ? "1 (Churn)" : "0 (Aktif)"}</td><td class="${isLeak ? "leak" : ""}">${esc(nTxt)}</td><td class="${asof ? "ok" : "exp"}">${esc(aTxt)}</td><td class="${cls}">${st}<span class="note">${esc(note)}</span></td></tr>`;
+      if (asof) LAST_ASOF_ROWS.push({ ...obs, matched_feature_ts: asof.feature_timestamp, total_belanja_30d: asof.total_belanja_30d, frekuensi_transaksi_90d: asof.frekuensi_transaksi_90d, rasio_diskon_90d: asof.rasio_diskon_90d, hari_sejak_transaksi_terakhir: asof.hari_sejak_transaksi_terakhir });
+    });
+
+    $("joinOut").innerHTML = `<div class="pills">
+      <span class="pill">Total observasi: ${obsList.length}</span>
+      <span class="pill ok">AS-OF valid (siap CSV): ${LAST_ASOF_ROWS.length}</span>
+      <span class="pill ok">Konsisten: ${cOk}</span>
+      <span class="pill leak">Naive bocor: ${cLeak}</span>
+      <span class="pill exp">Ditolak: ${cExp + cPre + cCold} (${cExp} expired, ${cPre} pre-snapshot, ${cCold} cold-start)</span></div>
+      <div class="tw"><table><thead><tr><th>Obs</th><th>Pelanggan</th><th>Tanggal kejadian</th><th>Label</th><th>Naive join (Online latest)</th><th>AS-OF join (point-in-time, TTL ${ttl} hari)</th><th>Status audit &amp; alasan</th></tr></thead><tbody>${html}</tbody></table></div>`;
+    log(`PERBANDINGAN SELESAI: ${obsList.length} observasi (${LAST_ASOF_ROWS.length} valid, ${cLeak} naive bocor, ${cExp} expired, ${cPre} pre-snapshot, ${cCold} cold-start).`);
+  } catch (e) { log("ERROR Join: " + e.message); }
+}
+
+function downloadTrainingCsv() {
+  if (!LAST_ASOF_ROWS.length) { log("Jalankan Perbandingan AS-OF Join terlebih dahulu."); return; }
+  const cols = Object.keys(LAST_ASOF_ROWS[0]);
+  const csv = [cols.join(","), ...LAST_ASOF_ROWS.map(r => cols.map(c => JSON.stringify(r[c] ?? "")).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "training_dataset_asof.csv"; a.click();
+  log(`EKSPOR CSV OK: training_dataset_asof.csv (${LAST_ASOF_ROWS.length} baris bebas leakage).`);
+}
+
+async function lookupOnlineFeature() {
+  try {
+    const cid = $("onlineCid").value.trim();
+    if (!cid) { $("onlineOut").innerHTML = `<b style="color:var(--red)">Masukkan atau pilih ID pelanggan terlebih dahulu.</b>`; return; }
+    const project = requireProjectId();
+    const t0 = performance.now();
+    const res = await fetch(`${BASE(project)}/feature_online_customer_latest/${encodeURIComponent(docId(cid))}`);
+    const lat = (performance.now() - t0).toFixed(1);
+    $("latBox").textContent = `Latency: ${lat} ms | Reads: 1 (O(1))`;
+    if (res.status === 404) {
+      $("onlineOut").innerHTML = `<div class="box" style="border-left-color:var(--red);background:#fff5f5"><b style="color:var(--red)">Entitas <code>${esc(cid)}</code> tidak ditemukan di Online Store (HTTP 404).</b><ul>
+        <li>Dokumen <code>feature_online_customer_latest/${esc(docId(cid))}</code> belum ada (waktu ${lat} ms).</li>
+        <li>Kemungkinan: pelanggan baru (cold-start), Project ID belum sesuai, atau Materialisasi 3 Snapshot belum dijalankan.</li></ul></div>`;
+      return;
+    }
+    if (!res.ok) throw new Error(await responseMessage(res, "Gagal membaca Online Store"));
+    const d = fromF(await res.json()), cols = Object.keys(d);
+    const b30 = Number(d.total_belanja_30d) || 0, f90 = Number(d.frekuensi_transaksi_90d) || 0, disc = Number(d.rasio_diskon_90d) || 0, rec = Number(d.hari_sejak_transaksi_terakhir);
+    const recTxt = rec === 999 ? "<b>999 hari</b> (belum pernah bertransaksi sampai tanggal snapshot)" : `<b>${rec} hari</b> sejak transaksi terakhir hingga snapshot <code>${esc(d.feature_timestamp)}</code>`;
+    const ml = b30 > 0 ? "Pelanggan <b>masih aktif</b> dalam 30 hari terakhir (risiko churn rendah)."
+      : f90 > 0 ? "Tidak ada belanja 30 hari terakhir, tetapi masih ada transaksi dalam 90 hari (<b>mulai melambat</b>, perlu dipantau)."
+      : "Tidak ada transaksi dalam 90 hari (<b>pasif, risiko churn tinggi</b>).";
+    $("onlineOut").innerHTML = `<div class="tw"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody><tr>${cols.map(c => `<td>${esc(d[c])}</td>`).join("")}</tr></tbody></table></div>
+      <div class="box"><b>Hasil lookup untuk <code>${esc(cid)}</code></b><ul>
+        <li><b>Point lookup O(1):</b> 1 dokumen dibaca langsung dalam <b>${lat} ms</b> dengan tepat <b>1 Firestore read</b>, tanpa memindai transaksi.</li>
+        <li><b>Snapshot aktif:</b> <code>${esc(d.feature_timestamp)}</code>, dimaterialisasi pada <code>${esc(d.materialized_at || "-")}</code>.</li>
+        <li><b>total_belanja_30d:</b> ${rp(b30)} &nbsp;|&nbsp; <b>frekuensi_transaksi_90d:</b> ${f90}x &nbsp;|&nbsp; <b>rasio_diskon_90d:</b> ${disc}%</li>
+        <li><b>Recency:</b> ${recTxt}.</li>
+        <li><b>Kesimpulan untuk model ML:</b> ${ml}</li></ul></div>`;
+    log(`ONLINE LOOKUP OK (${cid}): ${lat} ms, 1 document read.`);
+  } catch (e) { log("ERROR Online Lookup: " + e.message); }
+}
+
+async function inspectCol() {
+  try {
+    const rows = await listAll($("colSel").value);
+    if (!rows.length) { $("inspOut").innerHTML = "<p><i>Koleksi kosong.</i></p>"; return; }
+    const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+    $("inspOut").innerHTML = `<div class="tw"><table><thead><tr>${cols.map(k => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(k => `<td>${esc(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  } catch (e) { log("ERROR Inspektor: " + e.message); }
+}
+
+refreshCounters();
+</script></body></html>
